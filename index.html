@@ -1,513 +1,291 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" class="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sistema de Control de Asistencia</title>
+    <title>Control de Asistencia</title>
+    
+    <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://unpkg.com/html5-qrcode"></script>
-    <script src="https://unpkg.com/@phosphor-icons/web"></script>
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
-        body { font-family: 'Inter', sans-serif; }
-        
-        /* Ocultar barra de desplazamiento manteniendo funcionalidad */
-        .no-scrollbar::-webkit-scrollbar { display: none; }
-        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-
-        /* Estilos personalizados para el escáner de cámara */
-        #reader { border-radius: 0.75rem; overflow: hidden; border: 2px dashed #cbd5e1; }
-        #reader button { 
-            background-color: #3b82f6; color: white; padding: 0.5rem 1rem; 
-            border-radius: 0.375rem; margin: 0.5rem; font-weight: 500;
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#3b82f6',
+                        dark: '#0f172a',
+                        darkCard: '#1e293b'
+                    }
+                }
+            }
         }
+    </script>
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- HTML5 QRCode -->
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        /* Transiciones suaves para el modo oscuro */
+        body { transition: background-color 0.3s, color 0.3s; }
+        .transition-colors { transition-property: background-color, border-color, color, fill, stroke; transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1); transition-duration: 300ms; }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .dark ::-webkit-scrollbar-thumb { background: #475569; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
     </style>
 </head>
-<body class="bg-slate-50 text-slate-800 h-screen flex flex-col md:flex-row overflow-hidden">
+<body class="bg-slate-50 text-slate-800 dark:bg-dark dark:text-slate-200 min-h-screen flex flex-col font-sans">
 
-    <aside class="w-full md:w-64 bg-white border-r border-slate-200 flex flex-col z-20 shadow-sm">
-        <div class="p-6 border-b border-slate-100 flex items-center gap-3">
-            <div class="bg-blue-600 text-white p-2 rounded-lg">
-                <i class="ph ph-identification-badge text-2xl"></i>
-            </div>
-            <div>
-                <h1 class="text-lg font-bold text-slate-900 leading-tight">CheckIn Pro</h1>
-                <p class="text-xs text-slate-500">Control de Eventos</p>
-            </div>
-        </div>
-        
-        <nav class="flex-1 p-4 space-y-2 overflow-y-auto">
-            <button onclick="switchTab('dashboard')" id="btn-tab-dashboard" class="w-full flex items-center gap-3 px-4 py-3 bg-blue-50 text-blue-700 rounded-xl font-medium transition-colors">
-                <i class="ph ph-squares-four text-xl"></i> Panel Principal
-            </button>
-            <button onclick="switchTab('database')" id="btn-tab-database" class="w-full flex items-center gap-3 px-4 py-3 text-slate-600 hover:bg-slate-50 rounded-xl font-medium transition-colors">
-                <i class="ph ph-users text-xl"></i> Base de Datos
-            </button>
-        </nav>
-        
-        <div class="p-4 border-t border-slate-200">
-            <button onclick="exportCSV()" class="w-full flex justify-center items-center gap-2 bg-slate-900 hover:bg-slate-800 text-white px-4 py-2.5 rounded-lg font-medium transition-colors text-sm">
-                <i class="ph ph-download-simple"></i> Exportar Reporte
-            </button>
-        </div>
-    </aside>
-
-    <main class="flex-1 flex flex-col h-full overflow-hidden relative">
-        <!-- Notificaciones (Toasts) -->
-        <div id="toast-container" class="absolute top-4 right-4 z-50 flex flex-col gap-2"></div>
-
-        <header class="bg-white border-b border-slate-200 px-8 py-5 flex justify-between items-center z-10 shadow-sm">
-            <div>
-                <h2 class="text-2xl font-bold text-slate-800">Conferencia Anual 2026</h2>
-                <p class="text-sm text-slate-500">Registro de asistencia en tiempo real</p>
+    <!-- Header -->
+    <header class="bg-white dark:bg-darkCard shadow-sm border-b border-slate-200 dark:border-slate-700 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="bg-blue-600 text-white p-2 rounded-lg">
+                    <i class="fa-solid fa-clipboard-user text-xl"></i>
+                </div>
+                <h1 class="text-xl font-bold text-slate-900 dark:text-white hidden sm:block">Control de Asistencia PRO</h1>
+                <h1 class="text-xl font-bold text-slate-900 dark:text-white sm:hidden">Asistencia</h1>
             </div>
             <div class="flex items-center gap-4">
-                <div class="text-right hidden sm:block">
-                    <p class="text-sm font-medium text-slate-900">Administrador</p>
-                    <p class="text-xs text-slate-500">Recursos Humanos</p>
-                </div>
-                <div class="w-10 h-10 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center font-bold">
-                    RH
-                </div>
+                <button id="exportBtn" class="text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors flex items-center gap-2">
+                    <i class="fa-solid fa-file-csv"></i> <span class="hidden sm:inline">Exportar</span>
+                </button>
+                <button id="themeToggle" class="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors text-slate-600 dark:text-slate-300">
+                    <i class="fa-solid fa-moon text-lg" id="themeIcon"></i>
+                </button>
             </div>
-        </header>
-
-        <div class="flex-1 overflow-y-auto p-4 md:p-8 no-scrollbar relative" id="main-content">
-            
-            <!-- VISTA: DASHBOARD -->
-            <div id="view-dashboard" class="space-y-6 block">
-                <!-- Tarjetas de Estadísticas -->
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex items-center gap-4">
-                        <div class="bg-blue-100 text-blue-600 p-4 rounded-xl">
-                            <i class="ph ph-users-three text-2xl"></i>
-                        </div>
-                        <div>
-                            <p class="text-sm text-slate-500 font-medium">Total Esperados</p>
-                            <p class="text-3xl font-bold text-slate-800" id="stat-total">0</p>
-                        </div>
-                    </div>
-                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex items-center gap-4">
-                        <div class="bg-emerald-100 text-emerald-600 p-4 rounded-xl">
-                            <i class="ph ph-check-circle text-2xl"></i>
-                        </div>
-                        <div>
-                            <p class="text-sm text-slate-500 font-medium">Asistentes Actuales</p>
-                            <p class="text-3xl font-bold text-slate-800" id="stat-attended">0</p>
-                        </div>
-                    </div>
-                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex items-center gap-4 relative overflow-hidden">
-                        <!-- Barra de progreso de fondo -->
-                        <div class="absolute bottom-0 left-0 h-1 bg-slate-100 w-full">
-                            <div id="progress-bar" class="h-full bg-blue-500 transition-all duration-1000 w-0"></div>
-                        </div>
-                        <div class="bg-purple-100 text-purple-600 p-4 rounded-xl z-10">
-                            <i class="ph ph-chart-pie-slice text-2xl"></i>
-                        </div>
-                        <div class="z-10">
-                            <p class="text-sm text-slate-500 font-medium">Porcentaje Asistencia</p>
-                            <p class="text-3xl font-bold text-slate-800" id="stat-percent">0%</p>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                    
-                    <!-- Sección de Escaneo -->
-                    <div class="lg:col-span-1 bg-white rounded-2xl shadow-sm border border-slate-100 p-6 flex flex-col">
-                        <h3 class="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
-                            <i class="ph ph-scan text-blue-600"></i> Registrar Entrada
-                        </h3>
-                        
-                        <!-- Pestañas de método de escaneo -->
-                        <div class="flex p-1 bg-slate-100 rounded-lg mb-4">
-                            <button onclick="setScanMode('pistol')" id="btn-mode-pistol" class="flex-1 py-1.5 text-sm font-medium rounded-md bg-white shadow-sm text-slate-800 transition-all">Lector Físico</button>
-                            <button onclick="setScanMode('camera')" id="btn-mode-camera" class="flex-1 py-1.5 text-sm font-medium rounded-md text-slate-500 hover:text-slate-800 transition-all">Cámara</button>
-                        </div>
-
-                        <!-- Modo: Lector Físico / Manual -->
-                        <div id="mode-pistol" class="flex-1 flex flex-col">
-                            <label class="text-sm font-medium text-slate-600 mb-2">Escanee el código de barras</label>
-                            <input type="text" id="barcode-input" placeholder="Ej. EMP001..." 
-                                class="w-full px-4 py-3 rounded-lg border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all mb-4 text-center text-lg tracking-widest font-mono uppercase"
-                                autocomplete="off">
-                            
-                            <div class="bg-blue-50 text-blue-800 p-4 rounded-lg text-sm flex items-start gap-3 mt-auto">
-                                <i class="ph ph-info mt-0.5 text-blue-600"></i>
-                                <p>Asegúrese de hacer clic en el campo de texto antes de usar su pistola lectora USB/Bluetooth.</p>
-                            </div>
-                            
-                            <button onclick="handleManualSubmit()" class="mt-4 w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 rounded-lg transition-colors">
-                                Ingresar Manualmente
-                            </button>
-                        </div>
-
-                        <!-- Modo: Cámara -->
-                        <div id="mode-camera" class="hidden flex-1 flex flex-col">
-                            <div id="reader" class="w-full min-h-[250px] bg-slate-50 flex items-center justify-center">
-                                <!-- html5-qrcode inyectará su UI aquí -->
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Actividad Reciente -->
-                    <div class="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-100 p-6 flex flex-col">
-                        <div class="flex justify-between items-center mb-4">
-                            <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
-                                <i class="ph ph-clock-counter-clockwise text-blue-600"></i> Actividad Reciente
-                            </h3>
-                            <button onclick="clearLogs()" class="text-sm text-slate-500 hover:text-red-500 transition-colors">Limpiar</button>
-                        </div>
-                        
-                        <div class="flex-1 overflow-y-auto border border-slate-100 rounded-xl no-scrollbar max-h-[400px]">
-                            <table class="w-full text-left border-collapse">
-                                <thead class="bg-slate-50 sticky top-0 z-10">
-                                    <tr>
-                                        <th class="py-3 px-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">Hora</th>
-                                        <th class="py-3 px-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">Empleado</th>
-                                        <th class="py-3 px-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">Departamento</th>
-                                        <th class="py-3 px-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">Estado</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="recent-activity-body" class="divide-y divide-slate-100">
-                                    <!-- Las filas de actividad se insertarán aquí dinámicamente -->
-                                    <tr>
-                                        <td colspan="4" class="py-8 text-center text-slate-400 text-sm">Esperando registros...</td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- VISTA: BASE DE DATOS -->
-            <div id="view-database" class="hidden space-y-6 h-full flex flex-col">
-                <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 flex-1 flex flex-col">
-                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
-                        <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
-                            <i class="ph ph-database text-blue-600"></i> Padrón de Empleados
-                        </h3>
-                        <div class="relative w-full sm:w-64">
-                            <i class="ph ph-magnifying-glass absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400"></i>
-                            <input type="text" id="search-db" placeholder="Buscar por nombre o código..." onkeyup="filterDatabase()"
-                                class="w-full pl-9 pr-4 py-2 text-sm rounded-lg border border-slate-200 focus:ring-2 focus:ring-blue-500 outline-none">
-                        </div>
-                    </div>
-                    
-                    <div class="flex-1 overflow-y-auto border border-slate-100 rounded-xl no-scrollbar">
-                        <table class="w-full text-left border-collapse">
-                            <thead class="bg-slate-50 sticky top-0 z-10 shadow-sm">
-                                <tr>
-                                    <th class="py-3 px-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">Código</th>
-                                    <th class="py-3 px-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">Nombre Completo</th>
-                                    <th class="py-3 px-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">Departamento</th>
-                                    <th class="py-3 px-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">Asistencia</th>
-                                </tr>
-                            </thead>
-                            <tbody id="database-body" class="divide-y divide-slate-100">
-                                <!-- Datos de BD insertados dinámicamente -->
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-
         </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-grow max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+        
+        <!-- Top Row: Scanner & Stats -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- Registro (Left Column) -->
+            <div class="lg:col-span-5 flex flex-col gap-6">
+                <!-- Tarjeta de Ingreso -->
+                <div class="bg-white dark:bg-darkCard rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
+                    <div class="p-5 border-b border-slate-100 dark:border-slate-700/50 flex justify-between items-center">
+                        <h2 class="text-lg font-semibold flex items-center gap-2">
+                            <i class="fa-solid fa-barcode text-blue-500"></i> Registro de Ingreso
+                        </h2>
+                        <span class="flex h-3 w-3">
+                          <span class="animate-ping absolute inline-flex h-3 w-3 rounded-full bg-green-400 opacity-75"></span>
+                          <span class="relative inline-flex rounded-full h-3 w-3 bg-green-500"></span>
+                        </span>
+                    </div>
+                    <div class="p-6 space-y-5">
+                        
+                        <!-- Input Lector/Manual -->
+                        <div>
+                            <label class="block text-sm font-medium text-slate-600 dark:text-slate-400 mb-2">Escanea Fotocheck o ingresa código:</label>
+                            <div class="relative">
+                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                    <i class="fa-regular fa-id-badge text-slate-400"></i>
+                                </div>
+                                <input type="text" id="codigoInput" class="block w-full pl-10 pr-3 py-3 border border-slate-300 dark:border-slate-600 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-shadow text-lg uppercase" placeholder="Ej: EMP001" autocomplete="off">
+                            </div>
+                            <p class="text-xs text-slate-500 mt-2"><i class="fa-solid fa-keyboard"></i> El campo está listo para pistolas lectoras.</p>
+                        </div>
+
+                        <div class="relative flex items-center py-2">
+                            <div class="flex-grow border-t border-slate-200 dark:border-slate-700"></div>
+                            <span class="flex-shrink-0 mx-4 text-slate-400 text-sm">o usar</span>
+                            <div class="flex-grow border-t border-slate-200 dark:border-slate-700"></div>
+                        </div>
+
+                        <!-- Botón Cámara -->
+                        <button id="camaraBtn" class="w-full flex items-center justify-center gap-2 py-3 px-4 border border-blue-200 dark:border-blue-900/50 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-400 rounded-xl hover:bg-blue-100 dark:hover:bg-blue-900/40 transition-colors font-medium">
+                            <i class="fa-solid fa-camera"></i> Leer con Cámara (QR/Barcode)
+                        </button>
+                        
+                        <!-- Contenedor de la cámara (oculto por defecto) -->
+                        <div id="reader-container" class="hidden rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-black">
+                            <div id="reader" width="100%"></div>
+                            <button id="closeCamaraBtn" class="w-full py-2 bg-red-500/10 text-red-500 hover:bg-red-500/20 transition-colors text-sm font-medium">Cerrar Cámara</button>
+                        </div>
+
+                        <!-- Mensaje de Feedback -->
+                        <div id="feedbackMsg" class="hidden rounded-xl p-4 flex items-start gap-3 transition-all">
+                            <div id="feedbackIcon" class="mt-0.5"></div>
+                            <div>
+                                <h4 id="feedbackTitle" class="font-semibold text-sm"></h4>
+                                <p id="feedbackDesc" class="text-sm mt-1 opacity-90"></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Actividad Reciente -->
+                <div class="bg-white dark:bg-darkCard rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden flex-grow flex flex-col h-64 lg:h-auto">
+                    <div class="p-4 border-b border-slate-100 dark:border-slate-700/50 bg-slate-50 dark:bg-slate-800/50">
+                        <h3 class="text-sm font-semibold text-slate-700 dark:text-slate-300">Actividad Reciente</h3>
+                    </div>
+                    <div class="overflow-y-auto flex-grow p-4">
+                        <ul id="logList" class="space-y-3">
+                            <li class="text-slate-400 dark:text-slate-500 text-sm text-center py-4 italic">Esperando registros...</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Estadísticas (Right Column) -->
+            <div class="lg:col-span-7 flex flex-col gap-6">
+                <!-- Tarjetas de KPIs -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div class="bg-white dark:bg-darkCard rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-5 flex flex-col justify-center">
+                        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Total Esperado</p>
+                        <div class="flex items-end gap-2 mt-1">
+                            <span id="statTotal" class="text-3xl font-bold text-slate-900 dark:text-white">0</span>
+                            <span class="text-sm text-slate-400 mb-1">personas</span>
+                        </div>
+                    </div>
+                    <div class="bg-white dark:bg-darkCard rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-5 flex flex-col justify-center">
+                        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Asistencia Actual</p>
+                        <div class="flex items-end gap-2 mt-1">
+                            <span id="statAsistentes" class="text-3xl font-bold text-blue-600 dark:text-blue-400">0</span>
+                            <span class="text-sm text-slate-400 mb-1">personas</span>
+                        </div>
+                    </div>
+                    <div class="bg-gradient-to-br from-blue-500 to-indigo-600 rounded-2xl shadow-sm p-5 text-white flex flex-col justify-center relative overflow-hidden">
+                        <div class="absolute -right-4 -bottom-4 opacity-20">
+                            <i class="fa-solid fa-chart-pie text-6xl"></i>
+                        </div>
+                        <p class="text-sm font-medium text-blue-100 relative z-10">Porcentaje</p>
+                        <div class="flex items-end gap-1 mt-1 relative z-10">
+                            <span id="statPorcentaje" class="text-4xl font-bold">0%</span>
+                        </div>
+                        <!-- Progress bar bg -->
+                        <div class="w-full bg-black/20 rounded-full h-1.5 mt-3 relative z-10">
+                            <div id="statProgressBar" class="bg-white h-1.5 rounded-full" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Gráfico Chart.js -->
+                <div class="bg-white dark:bg-darkCard rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-5 flex-grow flex flex-col h-[400px]">
+                    <h3 class="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-4 flex items-center gap-2">
+                        <i class="fa-solid fa-chart-bar text-indigo-500"></i> Asistencia por Área
+                    </h3>
+                    <div class="flex-grow relative w-full h-full">
+                        <canvas id="areaChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tabla Base de Datos -->
+        <div class="bg-white dark:bg-darkCard rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
+            <div class="p-5 border-b border-slate-100 dark:border-slate-700/50 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-slate-50 dark:bg-slate-800/30">
+                <h3 class="text-lg font-semibold flex items-center gap-2">
+                    <i class="fa-solid fa-database text-slate-400"></i> Directorio de Personal
+                </h3>
+                <div class="relative w-full sm:w-64">
+                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                        <i class="fa-solid fa-search text-slate-400 text-sm"></i>
+                    </div>
+                    <input type="text" id="searchInput" class="block w-full pl-9 pr-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500" placeholder="Buscar empleado...">
+                </div>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                    <thead class="bg-slate-50 dark:bg-slate-800/50 text-slate-700 dark:text-slate-300 uppercase text-xs font-semibold">
+                        <tr>
+                            <th class="px-6 py-4">Código</th>
+                            <th class="px-6 py-4">Nombre Completo</th>
+                            <th class="px-6 py-4">Área / Departamento</th>
+                            <th class="px-6 py-4 text-center">Estado</th>
+                            <th class="px-6 py-4 text-right">Hora Ingreso</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody" class="divide-y divide-slate-100 dark:divide-slate-700">
+                        <!-- Generado por JS -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
     </main>
 
     <script>
-        // 1. Base de datos simulada de empleados (Padrón general)
-        const dbEmployees = [
-            { id: "EMP001", name: "Ana Silva", department: "Ventas" },
-            { id: "EMP002", name: "Carlos Mendoza", department: "Operaciones" },
-            { id: "EMP003", name: "Lucía Fernández", department: "Recursos Humanos" },
-            { id: "EMP004", name: "Jorge Ruiz", department: "Sistemas" },
-            { id: "EMP005", name: "María Gómez", department: "Finanzas" },
-            { id: "EMP006", name: "Pedro Alvarado", department: "Ventas" },
-            { id: "EMP007", name: "Sofía Castro", department: "Marketing" },
-            { id: "EMP008", name: "Diego Torres", department: "Sistemas" },
-            { id: "EMP009", name: "Valeria Roca", department: "Operaciones" },
-            { id: "EMP010", name: "Roberto Pineda", department: "Gerencia" },
-            { id: "EMP011", name: "Carmen Vargas", department: "Ventas" },
-            { id: "EMP012", name: "Hugo Chávez", department: "Logística" }
+        // --- 1. Base de Datos Simulada ---
+        // En una app real, esto vendría de un backend (API REST)
+        const initialDB = [
+            { id: 'EMP001', name: 'Ana Silva', area: 'Ventas', status: 'pending', time: null },
+            { id: 'EMP002', name: 'Carlos Gomez', area: 'Sistemas', status: 'pending', time: null },
+            { id: 'EMP003', name: 'Maria Paz', area: 'RRHH', status: 'pending', time: null },
+            { id: 'EMP004', name: 'Luis Ramirez', area: 'Sistemas', status: 'pending', time: null },
+            { id: 'EMP005', name: 'Elena Torres', area: 'Ventas', status: 'pending', time: null },
+            { id: 'EMP006', name: 'Javier Roca', area: 'Marketing', status: 'pending', time: null },
+            { id: 'EMP007', name: 'Sofia Ruiz', area: 'RRHH', status: 'pending', time: null },
+            { id: 'EMP008', name: 'Pedro Salas', area: 'Marketing', status: 'pending', time: null },
+            { id: 'EMP009', name: 'Laura Vega', area: 'Ventas', status: 'pending', time: null },
+            { id: 'EMP010', name: 'Diego Leon', area: 'Sistemas', status: 'pending', time: null },
+            { id: 'EMP011', name: 'Rosa Santos', area: 'Logística', status: 'pending', time: null },
+            { id: 'EMP012', name: 'Miguel Castro', area: 'Ventas', status: 'pending', time: null },
+            { id: 'EMP013', name: 'Lucía Peña', area: 'Sistemas', status: 'pending', time: null },
+            { id: 'EMP014', name: 'Hugo Flores', area: 'Logística', status: 'pending', time: null },
+            { id: 'EMP015', name: 'Carmen Ríos', area: 'Marketing', status: 'pending', time: null }
         ];
 
-        // 2. Estado de la aplicación
-        let attendanceRecord = new Set(); // Guarda los IDs que ya ingresaron
-        let activityLogs = []; // Historial cronológico de escaneos
-        let html5QrcodeScanner = null; // Instancia del lector de cámara
+        // Estado de la aplicación
+        let employees = JSON.parse(JSON.stringify(initialDB));
+        let logs = [];
+        let html5QrcodeScanner = null;
+        let areaChart = null;
 
-        // Inicialización al cargar la página
-        window.onload = () => {
-            updateDashboardStats();
-            renderDatabase();
-            document.getElementById('barcode-input').focus(); // Foco automático para lectores USB
-            
-            // Event listener para el lector físico (simula presionar Enter)
-            document.getElementById('barcode-input').addEventListener('keypress', function(e) {
-                if (e.key === 'Enter') {
-                    handleManualSubmit();
-                }
-            });
-        };
+        // Elementos del DOM
+        const codigoInput = document.getElementById('codigoInput');
+        const feedbackMsg = document.getElementById('feedbackMsg');
+        const feedbackIcon = document.getElementById('feedbackIcon');
+        const feedbackTitle = document.getElementById('feedbackTitle');
+        const feedbackDesc = document.getElementById('feedbackDesc');
+        const logList = document.getElementById('logList');
+        const tableBody = document.getElementById('tableBody');
+        const searchInput = document.getElementById('searchInput');
+        
+        // --- 2. Gestión del Tema (Modo Oscuro) ---
+        const themeToggle = document.getElementById('themeToggle');
+        const themeIcon = document.getElementById('themeIcon');
+        const html = document.documentElement;
 
-        // Función para cambiar entre vistas (Dashboard / Database)
-        function switchTab(tab) {
-            const views = ['dashboard', 'database'];
-            views.forEach(v => {
-                document.getElementById(`view-${v}`).classList.add('hidden');
-                document.getElementById(`view-${v}`).classList.remove('block');
-                
-                // Estilos de botones
-                const btn = document.getElementById(`btn-tab-${v}`);
-                if (v === tab) {
-                    btn.className = "w-full flex items-center gap-3 px-4 py-3 bg-blue-50 text-blue-700 rounded-xl font-medium transition-colors";
-                } else {
-                    btn.className = "w-full flex items-center gap-3 px-4 py-3 text-slate-600 hover:bg-slate-50 rounded-xl font-medium transition-colors";
-                }
-            });
-            document.getElementById(`view-${tab}`).classList.remove('hidden');
-            document.getElementById(`view-${tab}`).classList.add(tab === 'database' ? 'flex' : 'block');
-            
-            if(tab === 'dashboard') {
-                setTimeout(() => document.getElementById('barcode-input').focus(), 100);
-            }
+        function updateThemeIcon(isDark) {
+            themeIcon.className = isDark ? 'fa-solid fa-sun text-lg' : 'fa-solid fa-moon text-lg';
+            // Actualizar colores del gráfico si existe
+            if (areaChart) updateChartColors(isDark);
         }
 
-        // Función para cambiar entre modo Lector USB y Cámara
-        function setScanMode(mode) {
-            const btnPistol = document.getElementById('btn-mode-pistol');
-            const btnCamera = document.getElementById('btn-mode-camera');
-            const viewPistol = document.getElementById('mode-pistol');
-            const viewCamera = document.getElementById('mode-camera');
-
-            if (mode === 'pistol') {
-                btnPistol.classList.add('bg-white', 'shadow-sm', 'text-slate-800');
-                btnPistol.classList.remove('text-slate-500');
-                btnCamera.classList.remove('bg-white', 'shadow-sm', 'text-slate-800');
-                btnCamera.classList.add('text-slate-500');
-                
-                viewPistol.classList.remove('hidden');
-                viewCamera.classList.add('hidden');
-                
-                // Detener cámara si estaba encendida
-                if (html5QrcodeScanner) {
-                    html5QrcodeScanner.clear();
-                    html5QrcodeScanner = null;
-                }
-                setTimeout(() => document.getElementById('barcode-input').focus(), 100);
-
-            } else {
-                btnCamera.classList.add('bg-white', 'shadow-sm', 'text-slate-800');
-                btnCamera.classList.remove('text-slate-500');
-                btnPistol.classList.remove('bg-white', 'shadow-sm', 'text-slate-800');
-                btnPistol.classList.add('text-slate-500');
-                
-                viewCamera.classList.remove('hidden');
-                viewPistol.classList.add('hidden');
-                
-                startCameraScanner();
-            }
+        // Inicializar tema
+        if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            html.classList.add('dark');
+            updateThemeIcon(true);
+        } else {
+            html.classList.remove('dark');
+            updateThemeIcon(false);
         }
 
-        function startCameraScanner() {
-            if(!html5QrcodeScanner) {
-                html5QrcodeScanner = new Html5QrcodeScanner(
-                    "reader", { fps: 10, qrbox: {width: 250, height: 150} }, /* verbose= */ false);
-                
-                html5QrcodeScanner.render((decodedText, decodedResult) => {
-                    // Prevenir múltiples escaneos rápidos
-                    if(html5QrcodeScanner.getState() === Html5QrcodeScannerState.SCANNING) {
-                         html5QrcodeScanner.pause(true);
-                         processScan(decodedText.trim().toUpperCase());
-                         setTimeout(() => {
-                            if(html5QrcodeScanner) html5QrcodeScanner.resume();
-                         }, 2000);
-                    }
-                }, (errorMessage) => {
-                    // Ignorar errores de escaneo en progreso (son normales cuando no detecta nada)
-                });
-            }
-        }
+        themeToggle.addEventListener('click', () => {
+            html.classList.toggle('dark');
+            const isDark = html.classList.contains('dark');
+            localStorage.theme = isDark ? 'dark' : 'light';
+            updateThemeIcon(isDark);
+        });
 
-        function handleManualSubmit() {
-            const input = document.getElementById('barcode-input');
-            const code = input.value.trim().toUpperCase();
-            if (code) {
-                processScan(code);
-                input.value = ''; // Limpiar input para el siguiente escaneo
-                input.focus();
-            }
-        }
-
-        function processScan(scannedCode) {
-            const employee = dbEmployees.find(emp => emp.id === scannedCode);
-            const now = new Date();
-            const timeStr = now.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-
-            let logEntry = { time: timeStr, code: scannedCode, employee: null, status: '', message: '' };
-
-            if (!employee) {
-                // Empleado no existe
-                logEntry.status = 'error';
-                logEntry.message = 'Código no encontrado';
-                showToast(`Código no reconocido: ${scannedCode}`, 'error');
-                playBeep('error');
-            } else if (attendanceRecord.has(employee.id)) {
-                // Empleado ya registrado
-                logEntry.employee = employee;
-                logEntry.status = 'warning';
-                logEntry.message = 'Ya registrado';
-                showToast(`${employee.name} ya registró asistencia.`, 'warning');
-                playBeep('warning');
-            } else {
-                // Registro Exitoso
-                attendanceRecord.add(employee.id);
-                logEntry.employee = employee;
-                logEntry.status = 'success';
-                logEntry.message = 'Ingreso exitoso';
-                showToast(`Bienvenido(a), ${employee.name}`, 'success');
-                playBeep('success');
-                
-                updateDashboardStats();
-                renderDatabase(); // Actualizar el check verde en la pestaña BD
-            }
-
-            // Añadir al inicio del historial
-            activityLogs.unshift(logEntry);
-            
-            // Mantener solo los últimos 50 registros en memoria/vista
-            if (activityLogs.length > 50) activityLogs.pop();
-            
-            renderRecentActivity();
-        }
-
-        function updateDashboardStats() {
-            const total = dbEmployees.length;
-            const attended = attendanceRecord.size;
-            const percent = total === 0 ? 0 : Math.round((attended / total) * 100);
-
-            document.getElementById('stat-total').innerText = total;
-            document.getElementById('stat-attended').innerText = attended;
-            document.getElementById('stat-percent').innerText = `${percent}%`;
-            document.getElementById('progress-bar').style.width = `${percent}%`;
-        }
-
-        function renderRecentActivity() {
-            const tbody = document.getElementById('recent-activity-body');
-            tbody.innerHTML = '';
-
-            if (activityLogs.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="4" class="py-8 text-center text-slate-400 text-sm">No hay actividad reciente.</td></tr>`;
-                return;
-            }
-
-            activityLogs.forEach(log => {
-                const tr = document.createElement('tr');
-                tr.className = "hover:bg-slate-50 transition-colors";
-                
-                // Estilos según estado
-                let statusStyle = "";
-                let icon = "";
-                if(log.status === 'success') {
-                    statusStyle = "bg-emerald-100 text-emerald-700";
-                    icon = "<i class='ph-fill ph-check-circle mr-1'></i>";
-                } else if(log.status === 'warning') {
-                    statusStyle = "bg-amber-100 text-amber-700";
-                    icon = "<i class='ph-fill ph-warning mr-1'></i>";
-                } else {
-                    statusStyle = "bg-red-100 text-red-700";
-                    icon = "<i class='ph-fill ph-x-circle mr-1'></i>";
-                }
-
-                tr.innerHTML = `
-                    <td class="py-3 px-4 text-sm text-slate-500 whitespace-nowrap">${log.time}</td>
-                    <td class="py-3 px-4">
-                        <div class="font-medium text-slate-800">${log.employee ? log.employee.name : 'Desconocido'}</div>
-                        <div class="text-xs text-slate-400 font-mono">${log.code}</div>
-                    </td>
-                    <td class="py-3 px-4 text-sm text-slate-600">${log.employee ? log.employee.department : '-'}</td>
-                    <td class="py-3 px-4">
-                        <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${statusStyle}">
-                            ${icon} ${log.message}
-                        </span>
-                    </td>
-                `;
-                tbody.appendChild(tr);
-            });
-        }
-
-        function renderDatabase(filterText = '') {
-            const tbody = document.getElementById('database-body');
-            tbody.innerHTML = '';
-
-            const lowerFilter = filterText.toLowerCase();
-            
-            const filteredDb = dbEmployees.filter(emp => 
-                emp.name.toLowerCase().includes(lowerFilter) || 
-                emp.id.toLowerCase().includes(lowerFilter)
-            );
-
-            filteredDb.forEach(emp => {
-                const hasAttended = attendanceRecord.has(emp.id);
-                const tr = document.createElement('tr');
-                tr.className = "hover:bg-slate-50 transition-colors";
-                
-                tr.innerHTML = `
-                    <td class="py-3 px-4 text-sm font-mono text-slate-500">${emp.id}</td>
-                    <td class="py-3 px-4 text-sm font-medium text-slate-800">${emp.name}</td>
-                    <td class="py-3 px-4 text-sm text-slate-600">${emp.department}</td>
-                    <td class="py-3 px-4">
-                        ${hasAttended 
-                            ? `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-700"><i class="ph ph-check mr-1"></i> Asistió</span>` 
-                            : `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-500"><i class="ph ph-clock mr-1"></i> Pendiente</span>`
-                        }
-                    </td>
-                `;
-                tbody.appendChild(tr);
-            });
-        }
-
-        function filterDatabase() {
-            const text = document.getElementById('search-db').value;
-            renderDatabase(text);
-        }
-
-        function clearLogs() {
-            activityLogs = [];
-            renderRecentActivity();
-        }
-
-        // Sistema de Notificaciones Visuales (Toasts)
-        function showToast(message, type = 'success') {
-            const container = document.getElementById('toast-container');
-            const toast = document.createElement('div');
-            
-            let bgClass, iconClass;
-            if (type === 'success') { bgClass = 'bg-emerald-600'; iconClass = 'ph-check-circle'; }
-            else if (type === 'warning') { bgClass = 'bg-amber-500'; iconClass = 'ph-warning'; }
-            else { bgClass = 'bg-red-500'; iconClass = 'ph-x-circle'; }
-
-            toast.className = `flex items-center gap-3 ${bgClass} text-white px-4 py-3 rounded-xl shadow-lg transform transition-all duration-300 translate-x-full opacity-0`;
-            toast.innerHTML = `<i class="ph ${iconClass} text-xl"></i><span class="font-medium text-sm">${message}</span>`;
-            
-            container.appendChild(toast);
-            
-            // Animación de entrada
-            setTimeout(() => {
-                toast.classList.remove('translate-x-full', 'opacity-0');
-            }, 10);
-
-            // Animación de salida y remoción
-            setTimeout(() => {
-                toast.classList.add('translate-x-full', 'opacity-0');
-                setTimeout(() => toast.remove(), 300);
-            }, 3000);
-        }
-
-        // Generador de pitidos sintéticos (Feedback auditivo sin archivos externos)
+        // --- 3. Sistema de Audio (Pitidos) ---
         const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        
         function playBeep(type) {
             if (audioCtx.state === 'suspended') audioCtx.resume();
             
@@ -517,56 +295,401 @@
             oscillator.connect(gainNode);
             gainNode.connect(audioCtx.destination);
             
-            if(type === 'success') {
+            if (type === 'success') {
                 oscillator.type = 'sine';
                 oscillator.frequency.setValueAtTime(800, audioCtx.currentTime); // Tono alto
-                oscillator.frequency.exponentialRampToValueAtTime(1200, audioCtx.currentTime + 0.1);
-                gainNode.gain.setValueAtTime(0.5, audioCtx.currentTime);
-                gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+                gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime);
                 oscillator.start();
-                oscillator.stop(audioCtx.currentTime + 0.1);
+                gainNode.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + 0.3);
+                oscillator.stop(audioCtx.currentTime + 0.3);
             } else if (type === 'error') {
                 oscillator.type = 'sawtooth';
-                oscillator.frequency.setValueAtTime(200, audioCtx.currentTime); // Tono grave y rasposo
-                gainNode.gain.setValueAtTime(0.5, audioCtx.currentTime);
-                gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+                oscillator.frequency.setValueAtTime(150, audioCtx.currentTime); // Tono grave y brusco
+                gainNode.gain.setValueAtTime(0.2, audioCtx.currentTime);
                 oscillator.start();
+                oscillator.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 0.3);
+                gainNode.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + 0.3);
                 oscillator.stop(audioCtx.currentTime + 0.3);
-            } else {
+            } else if (type === 'warning') {
                 oscillator.type = 'square';
                 oscillator.frequency.setValueAtTime(400, audioCtx.currentTime); 
-                gainNode.gain.setValueAtTime(0.3, audioCtx.currentTime);
-                gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
+                gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime);
                 oscillator.start();
-                oscillator.stop(audioCtx.currentTime + 0.2);
+                
+                setTimeout(() => {
+                    const osc2 = audioCtx.createOscillator();
+                    const gain2 = audioCtx.createGain();
+                    osc2.connect(gain2);
+                    gain2.connect(audioCtx.destination);
+                    osc2.type = 'square';
+                    osc2.frequency.setValueAtTime(400, audioCtx.currentTime);
+                    gain2.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                    osc2.start();
+                    gain2.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + 0.2);
+                    osc2.stop(audioCtx.currentTime + 0.2);
+                }, 150);
+
+                gainNode.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + 0.1);
+                oscillator.stop(audioCtx.currentTime + 0.1);
             }
         }
 
-        // Simulación de exportación (genera un CSV en memoria y lo descarga)
-        function exportCSV() {
-            if (attendanceRecord.size === 0) {
-                showToast("No hay asistencias registradas para exportar", "warning");
+        // --- 4. Lógica Principal de Registro ---
+        function showFeedback(type, title, desc) {
+            feedbackMsg.classList.remove('hidden', 'bg-green-100', 'text-green-800', 'dark:bg-green-900/30', 'dark:text-green-300', 'bg-red-100', 'text-red-800', 'dark:bg-red-900/30', 'dark:text-red-300', 'bg-yellow-100', 'text-yellow-800', 'dark:bg-yellow-900/30', 'dark:text-yellow-300');
+            
+            if (type === 'success') {
+                feedbackMsg.classList.add('bg-green-100', 'text-green-800', 'dark:bg-green-900/30', 'dark:text-green-300');
+                feedbackIcon.innerHTML = '<i class="fa-solid fa-circle-check text-xl"></i>';
+            } else if (type === 'error') {
+                feedbackMsg.classList.add('bg-red-100', 'text-red-800', 'dark:bg-red-900/30', 'dark:text-red-300');
+                feedbackIcon.innerHTML = '<i class="fa-solid fa-circle-xmark text-xl"></i>';
+            } else if (type === 'warning') {
+                feedbackMsg.classList.add('bg-yellow-100', 'text-yellow-800', 'dark:bg-yellow-900/30', 'dark:text-yellow-300');
+                feedbackIcon.innerHTML = '<i class="fa-solid fa-triangle-exclamation text-xl"></i>';
+            }
+
+            feedbackTitle.textContent = title;
+            feedbackDesc.textContent = desc;
+            
+            // Auto hide after 4 seconds
+            clearTimeout(window.feedbackTimeout);
+            window.feedbackTimeout = setTimeout(() => {
+                feedbackMsg.classList.add('hidden');
+            }, 4000);
+        }
+
+        function addLog(code, name, type, message) {
+            const time = new Date().toLocaleTimeString();
+            const logItem = { code, name, type, message, time };
+            logs.unshift(logItem); // Añadir al inicio
+            if (logs.length > 20) logs.pop(); // Mantener solo los últimos 20
+            renderLogs();
+        }
+
+        function renderLogs() {
+            if (logs.length === 0) return;
+            
+            logList.innerHTML = '';
+            logs.forEach(log => {
+                const li = document.createElement('li');
+                li.className = 'flex items-start gap-3 p-3 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-700/50';
+                
+                let iconHtml = '';
+                let colorClass = '';
+                
+                if (log.type === 'success') {
+                    iconHtml = '<i class="fa-solid fa-check text-green-500 mt-1"></i>';
+                    colorClass = 'text-green-600 dark:text-green-400';
+                } else if (log.type === 'error') {
+                    iconHtml = '<i class="fa-solid fa-xmark text-red-500 mt-1"></i>';
+                    colorClass = 'text-red-600 dark:text-red-400';
+                } else {
+                    iconHtml = '<i class="fa-solid fa-exclamation text-yellow-500 mt-1"></i>';
+                    colorClass = 'text-yellow-600 dark:text-yellow-400';
+                }
+
+                li.innerHTML = `
+                    ${iconHtml}
+                    <div class="flex-grow">
+                        <div class="flex justify-between items-center">
+                            <span class="font-medium text-sm text-slate-900 dark:text-slate-200">${log.name || log.code}</span>
+                            <span class="text-xs text-slate-400">${log.time}</span>
+                        </div>
+                        <p class="text-xs ${colorClass}">${log.message}</p>
+                    </div>
+                `;
+                logList.appendChild(li);
+            });
+        }
+
+        function processCode(scannedCode) {
+            if (!scannedCode) return;
+            const code = scannedCode.trim().toUpperCase();
+            
+            // Buscar empleado
+            const empIndex = employees.findIndex(e => e.id === code);
+            
+            if (empIndex !== -1) {
+                const emp = employees[empIndex];
+                
+                if (emp.status === 'pending') {
+                    // Registro exitoso
+                    emp.status = 'present';
+                    const now = new Date();
+                    emp.time = now.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+                    
+                    showFeedback('success', 'Acceso Permitido', `${emp.name} (${emp.area}) ha sido registrado correctamente.`);
+                    playBeep('success');
+                    addLog(code, emp.name, 'success', 'Ingreso registrado');
+                    
+                } else {
+                    // Ya registrado
+                    showFeedback('warning', 'Ingreso Duplicado', `El usuario ${emp.name} ya registró su asistencia a las ${emp.time}.`);
+                    playBeep('warning');
+                    addLog(code, emp.name, 'warning', 'Intento de doble ingreso');
+                }
+            } else {
+                // No existe en BD
+                showFeedback('error', 'Acceso Denegado', `El código ${code} no se encuentra en la base de datos del evento.`);
+                playBeep('error');
+                addLog(code, 'Desconocido', 'error', 'Código inválido');
+            }
+
+            // Limpiar y enfocar input
+            codigoInput.value = '';
+            codigoInput.focus();
+
+            // Actualizar UI
+            updateUI();
+        }
+
+        // Eventos del Input (Para lector de código de barras físico)
+        codigoInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                processCode(codigoInput.value);
+            }
+        });
+
+        // Mantener el input enfocado si hacemos click en el fondo (para no perder el foco del lector físico)
+        document.addEventListener('click', (e) => {
+            // No enfocar si el click es en un botón o input diferente
+            const ignoredTags = ['BUTTON', 'INPUT', 'SELECT', 'TEXTAREA', 'A'];
+            if (!ignoredTags.includes(e.target.tagName) && html5QrcodeScanner === null) {
+                codigoInput.focus();
+            }
+        });
+
+        // --- 5. Estadísticas y Gráficos ---
+        function updateUI() {
+            renderTable();
+            
+            // KPIs
+            const total = employees.length;
+            const presentes = employees.filter(e => e.status === 'present').length;
+            const porcentaje = total > 0 ? Math.round((presentes / total) * 100) : 0;
+
+            document.getElementById('statTotal').textContent = total;
+            document.getElementById('statAsistentes').textContent = presentes;
+            document.getElementById('statPorcentaje').textContent = `${porcentaje}%`;
+            document.getElementById('statProgressBar').style.width = `${porcentaje}%`;
+
+            // Chart
+            updateChartData();
+        }
+
+        function initChart() {
+            const ctx = document.getElementById('areaChart').getContext('2d');
+            
+            // Colores basados en el tema
+            const isDark = html.classList.contains('dark');
+            const textColor = isDark ? '#94a3b8' : '#64748b'; // slate-400 : slate-500
+            const gridColor = isDark ? '#334155' : '#e2e8f0'; // slate-700 : slate-200
+
+            areaChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: [],
+                    datasets: [
+                        {
+                            label: 'Esperados',
+                            data: [],
+                            backgroundColor: isDark ? '#475569' : '#cbd5e1', // slate-600 : slate-300
+                            borderRadius: 4,
+                            barPercentage: 0.6,
+                            categoryPercentage: 0.8
+                        },
+                        {
+                            label: 'Asistieron',
+                            data: [],
+                            backgroundColor: '#3b82f6', // blue-500
+                            borderRadius: 4,
+                            barPercentage: 0.6,
+                            categoryPercentage: 0.8
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    indexAxis: 'y', // Barras horizontales
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: { color: textColor, usePointStyle: true, boxWidth: 8 }
+                        },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false,
+                            backgroundColor: isDark ? '#1e293b' : '#ffffff',
+                            titleColor: isDark ? '#ffffff' : '#0f172a',
+                            bodyColor: isDark ? '#cbd5e1' : '#475569',
+                            borderColor: isDark ? '#334155' : '#e2e8f0',
+                            borderWidth: 1
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { color: gridColor, drawBorder: false },
+                            ticks: { color: textColor, stepSize: 1 }
+                        },
+                        y: {
+                            grid: { display: false },
+                            ticks: { color: textColor }
+                        }
+                    },
+                    animation: { duration: 500 }
+                }
+            });
+            updateChartData();
+        }
+
+        function updateChartColors(isDark) {
+            if (!areaChart) return;
+            const textColor = isDark ? '#94a3b8' : '#64748b';
+            const gridColor = isDark ? '#334155' : '#e2e8f0';
+            
+            areaChart.options.plugins.legend.labels.color = textColor;
+            areaChart.options.scales.x.ticks.color = textColor;
+            areaChart.options.scales.y.ticks.color = textColor;
+            areaChart.options.scales.x.grid.color = gridColor;
+            
+            areaChart.data.datasets[0].backgroundColor = isDark ? '#475569' : '#cbd5e1';
+            
+            areaChart.options.plugins.tooltip.backgroundColor = isDark ? '#1e293b' : '#ffffff';
+            areaChart.options.plugins.tooltip.titleColor = isDark ? '#ffffff' : '#0f172a';
+            areaChart.options.plugins.tooltip.bodyColor = isDark ? '#cbd5e1' : '#475569';
+            areaChart.options.plugins.tooltip.borderColor = isDark ? '#334155' : '#e2e8f0';
+            
+            areaChart.update();
+        }
+
+        function updateChartData() {
+            if (!areaChart) return;
+
+            // Agrupar por área
+            const areasSet = new Set(employees.map(e => e.area));
+            const areas = Array.from(areasSet).sort();
+
+            const expectedData = [];
+            const presentData = [];
+
+            areas.forEach(area => {
+                const empsInArea = employees.filter(e => e.area === area);
+                expectedData.push(empsInArea.length);
+                presentData.push(empsInArea.filter(e => e.status === 'present').length);
+            });
+
+            areaChart.data.labels = areas;
+            areaChart.data.datasets[0].data = expectedData;
+            areaChart.data.datasets[1].data = presentData;
+            areaChart.update();
+        }
+
+        // --- 6. Tabla y Búsqueda ---
+        function renderTable(filterText = '') {
+            tableBody.innerHTML = '';
+            
+            const filtered = employees.filter(e => 
+                e.name.toLowerCase().includes(filterText.toLowerCase()) || 
+                e.id.toLowerCase().includes(filterText.toLowerCase()) ||
+                e.area.toLowerCase().includes(filterText.toLowerCase())
+            );
+
+            if (filtered.length === 0) {
+                tableBody.innerHTML = `<tr><td colspan="5" class="px-6 py-8 text-center text-slate-500">No se encontraron resultados</td></tr>`;
                 return;
             }
 
-            let csvContent = "data:text/csv;charset=utf-8,";
-            csvContent += "Código,Nombre,Departamento,Estado de Asistencia\r\n";
+            filtered.forEach(emp => {
+                const isPresent = emp.status === 'present';
+                const statusBadge = isPresent 
+                    ? `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400 border border-green-200 dark:border-green-800/50"><i class="fa-solid fa-check mr-1.5"></i> Asistió</span>`
+                    : `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-400 border border-slate-200 dark:border-slate-700"><i class="fa-solid fa-clock mr-1.5"></i> Pendiente</span>`;
 
-            dbEmployees.forEach(emp => {
-                const attended = attendanceRecord.has(emp.id) ? "Asistió" : "Faltó";
-                csvContent += `${emp.id},"${emp.name}",${emp.department},${attended}\r\n`;
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50/50 dark:hover:bg-slate-800/50 transition-colors';
+                tr.innerHTML = `
+                    <td class="px-6 py-4 font-mono text-xs font-medium text-slate-500 dark:text-slate-400">${emp.id}</td>
+                    <td class="px-6 py-4 font-medium text-slate-900 dark:text-slate-200">${emp.name}</td>
+                    <td class="px-6 py-4 text-slate-600 dark:text-slate-400">${emp.area}</td>
+                    <td class="px-6 py-4 text-center">${statusBadge}</td>
+                    <td class="px-6 py-4 text-right text-slate-500 dark:text-slate-400 text-xs">${emp.time || '-'}</td>
+                `;
+                tableBody.appendChild(tr);
+            });
+        }
+
+        searchInput.addEventListener('input', (e) => renderTable(e.target.value));
+
+        // --- 7. Integración de Cámara (HTML5-QRCode) ---
+        const camaraBtn = document.getElementById('camaraBtn');
+        const closeCamaraBtn = document.getElementById('closeCamaraBtn');
+        const readerContainer = document.getElementById('reader-container');
+
+        function onScanSuccess(decodedText, decodedResult) {
+            // Pausar escaneo un momento para evitar múltiples lecturas instantáneas
+            if (html5QrcodeScanner) {
+                html5QrcodeScanner.pause(true);
+                processCode(decodedText);
+                setTimeout(() => {
+                    if (html5QrcodeScanner) html5QrcodeScanner.resume();
+                }, 2000);
+            }
+        }
+
+        camaraBtn.addEventListener('click', () => {
+            readerContainer.classList.remove('hidden');
+            camaraBtn.classList.add('hidden');
+            
+            html5QrcodeScanner = new Html5QrcodeScanner("reader", { 
+                fps: 10, 
+                qrbox: {width: 250, height: 250},
+                supportedScanTypes: [Html5QrcodeScanType.SCAN_TYPE_CAMERA]
+            }, false);
+            
+            html5QrcodeScanner.render(onScanSuccess, (err) => { /* ignorar errores silenciosos de frame */ });
+        });
+
+        closeCamaraBtn.addEventListener('click', () => {
+            if (html5QrcodeScanner) {
+                html5QrcodeScanner.clear().then(() => {
+                    html5QrcodeScanner = null;
+                    readerContainer.classList.add('hidden');
+                    camaraBtn.classList.remove('hidden');
+                    codigoInput.focus();
+                });
+            }
+        });
+
+        // --- 8. Exportar a CSV ---
+        document.getElementById('exportBtn').addEventListener('click', () => {
+            let csvContent = "data:text/csv;charset=utf-8,";
+            csvContent += "ID,Nombre,Area,Estado,Hora Ingreso\n";
+            
+            employees.forEach(row => {
+                const statusStr = row.status === 'present' ? 'Asistio' : 'Falto';
+                const timeStr = row.time ? row.time : '';
+                csvContent += `${row.id},${row.name},${row.area},${statusStr},${timeStr}\n`;
             });
 
             const encodedUri = encodeURI(csvContent);
             const link = document.createElement("a");
             link.setAttribute("href", encodedUri);
-            link.setAttribute("download", "reporte_asistencia.csv");
+            link.setAttribute("download", `reporte_asistencia_${new Date().toISOString().slice(0,10)}.csv`);
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);
-            
-            showToast("Reporte exportado correctamente", "success");
-        }
+        });
+
+        // --- Inicialización ---
+        window.addEventListener('load', () => {
+            initChart();
+            updateUI();
+            codigoInput.focus();
+        });
+
     </script>
 </body>
 </html>
